@@ -1,0 +1,67 @@
+name: PicFlow checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: picflow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check tracked files and documentation links
+        run: python3 ../tools/check_repository.py
+
+      - name: Configure JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install the pinned Flutter SDK
+        env:
+          FLUTTER_REVISION: db7ef5bf9f59442b0e200a90587e8fa5e0c6336a
+        run: |
+          git clone --quiet --branch 3.16.0 --depth 1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_REVISION"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" config --no-analytics
+
+      - name: Resolve locked dependencies
+        run: ./flutterw pub get --enforce-lockfile
+
+      - name: Check formatting and static analysis
+        run: |
+          dart format --output=none --set-exit-if-changed lib test tool
+          ./flutterw analyze --no-pub
+
+      - name: Run offline regression and scheduling tests
+        run: |
+          ./flutterw test --no-pub --concurrency=2 --reporter expanded
+          dart tool/soak.dart 3
+
+      - name: Build unsigned Android package
+        run: |
+          ./flutterw build apk --release --target-platform android-arm64 --no-pub
+          test -s build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Check Android resources and platform integration
+        run: |
+          cd android
+          ./gradlew -Ptarget-platform=android-arm64 :app:lintRelease --console=plain

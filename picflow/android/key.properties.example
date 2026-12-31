@@ -1,0 +1,6 @@
+# Copy to android/key.properties for signed builds only.
+# Use an absolute path to a keystore outside the repository.
+storeFile=
+storePassword=
+keyAlias=
+keyPassword=

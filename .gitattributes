@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.ico binary
+*.jar binary
+*.pdf binary
+*.html linguist-documentation
+picflow/android/gradlew* linguist-generated
+picflow/android/gradle/wrapper/* linguist-generated

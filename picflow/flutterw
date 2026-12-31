@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+
+# Flutter may prefer an older Android Studio runtime over the shell JDK.
+# Select a Gradle JDK for this command without changing the global SDK.
+jdk=${PICFLOW_JAVA_HOME:-}
+if [ -z "$jdk" ] && [ "$(uname -s)" = Darwin ]; then
+    jdk=$(/usr/libexec/java_home -v 17 2>/dev/null || true)
+fi
+if [ -n "$jdk" ]; then
+    export GRADLE_OPTS="${GRADLE_OPTS:-} \"-Dorg.gradle.java.home=$jdk\""
+fi
+
+if [ -n "${PICFLOW_FLUTTER_ROOT:-}" ]; then
+    export PATH="$PICFLOW_FLUTTER_ROOT/bin:$PATH"
+    exec "$PICFLOW_FLUTTER_ROOT/bin/flutter" "$@"
+fi
+exec flutter "$@"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- PicFlow uses ExoPlayer for foreground playback only. Its optional
+         DownloadService is neither declared nor started. Keep the permission
+         check enabled for every other caller, including our own code. -->
+    <issue id="NotificationPermission">
+        <ignore regexp="usage from com\.google\.android\.exoplayer2\.offline\.DownloadService\.ForegroundNotificationUpdater\)" />
+    </issue>
+</lint>

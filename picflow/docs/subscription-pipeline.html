@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>图流 · 从网址到正文</title>
+<style>
+:root{color-scheme:light dark;--paper:#f6f7f3;--surface:#fff;--ink:#172f32;--quiet:#4d6364;--edge:#cedbd8;--a:#006d64;--b:#325cb0;--c:#985516;--wash:#e2f4ec}
+@media(prefers-color-scheme:dark){:root{--paper:#101619;--surface:#192327;--ink:#f0f5f3;--quiet:#b2c6c7;--edge:#394d50;--a:#96ead1;--b:#9ebdff;--c:#ffc281;--wash:#184237}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+main{width:min(1140px,94%);margin:0 auto;padding:38px 0 56px}
+h1,h2,h3,p,ol,figure{margin:0}h1{font-size:clamp(26px,4vw,40px);letter-spacing:-.04em;line-height:1.35}
+h2{font-size:20px;letter-spacing:-.02em}small,.sub{color:var(--quiet);font-size:14px}
+header{display:flex;align-items:center;gap:22px;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--edge);padding-bottom:22px}
+.kicker,code{font:600 12px/1.65 ui-monospace,SFMono-Regular,monospace;letter-spacing:.03em;color:var(--a);overflow-wrap:anywhere}
+.kicker{letter-spacing:.14em;margin-bottom:6px}
+.summary{max-width:440px;color:var(--quiet)}
+.old{display:flex;align-items:center;gap:10px 15px;flex-wrap:wrap;padding:20px 0;color:var(--quiet)}
+.old b{color:var(--ink)}.old span{display:flex;gap:14px;align-items:center}.old span+span:before{content:"›";color:var(--quiet)}
+.figure{background:var(--surface);border:1px solid var(--edge);border-radius:20px;padding:clamp(14px,2.4vw,30px);overflow:hidden}
+.intro{display:flex;gap:6px 20px;justify-content:space-between;flex-wrap:wrap;align-items:center}
+nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-top:22px;padding:18px 0;border-block:1px solid var(--edge)}
+nav label{font-weight:600}
+nav select{font:inherit;font-size:16px;min-height:44px;border-radius:8px;padding:6px 12px;border:1px solid var(--edge);background:var(--paper);color:var(--ink);min-width:0;max-width:100%}
+nav .quick{display:flex;gap:2px;flex-wrap:wrap}
+nav button{border:none;min-height:44px;color:var(--quiet);padding:5px 10px;font:inherit;border-radius:6px;background:transparent;cursor:pointer}
+nav button:hover{color:var(--a);text-decoration:underline}
+nav button[aria-pressed="true"]{background:var(--wash);color:var(--a);font-weight:600}
+nav button[aria-pressed="true"]:before{content:"✓ "}
+#route div:before{content:"应用";display:block;color:var(--a);font-size:12px;letter-spacing:.09em}
+#route div.manual:before{content:"你来选";color:var(--c)}
+#route div.result:before{content:"结果";color:var(--b)}
+#route div.site:before{content:"原站";color:var(--quiet)}
+#route li div.site{border-left:3px dashed var(--quiet)}
+@media(max-width:600px){nav select{flex:1}nav .quick{width:100%}}
+.track{display:grid;grid-template-columns:1fr 6% 1fr 6% 1fr 6% 1fr;align-items:start;margin-top:22px}
+.stage{min-width:0;display:grid;grid-template-rows:120px auto;align-items:center;text-align:center;gap:12px}
+.plate{max-width:175px;width:100%;margin:auto;display:block;overflow:visible;color:var(--a)}
+.stage:nth-of-type(2) .plate{color:var(--b)}
+figcaption b{display:block;font-size:16px}figcaption span{color:var(--quiet);font-size:13px}
+.flow{display:block;width:100%;height:22px;margin-top:48px;fill:none;stroke:var(--quiet);stroke-width:1.4}
+.flow .down{display:none}
+.sheet{fill:var(--surface);stroke:var(--quiet)}.lines{stroke:var(--edge);stroke-width:2;fill:none}
+.ink{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.spot{fill:color-mix(in srgb,currentColor 16%,var(--surface));stroke:currentColor;stroke-width:1.3}
+.plane{fill:var(--paper);stroke:var(--edge)}
+.live{margin-top:18px}
+.live-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:15px;gap:10px}
+.live-head span{font-size:13px;color:var(--b)}
+#route{display:flex;list-style:none;padding:0;flex-wrap:wrap;gap:10px 0}
+#route li{display:flex;align-items:center;gap:12px;padding-right:12px}
+#route li:not(:last-child):after{content:"⟶";color:var(--quiet)}
+#route li div{border-left:3px solid var(--a);padding:2px 12px;background:var(--paper)}
+#route li div.manual{border-left-color:var(--c)}#route li div.result{border-left-color:var(--b)}
+#route small{font-size:13px;display:block}
+#explain{color:var(--quiet);margin-top:18px}#components{display:block;margin-top:9px;line-height:1.85}
+.under{display:grid;grid-template-columns:1.25fr 1fr;gap:clamp(24px,4vw,70px);padding:30px 4px}
+h3{font-size:16px}
+dl{margin:16px 0 0}dt{font-weight:600}dd{margin:2px 0 14px;color:var(--quiet)}
+details{border-top:1px solid var(--edge);padding:12px 0}summary{cursor:pointer;font-weight:550}
+details p{margin-top:8px;color:var(--quiet)}footer{border-top:1px solid var(--edge);padding:15px 0;color:var(--quiet);font-size:13px}
+@media(max-width:750px){
+ .track{display:flex;flex-direction:column}.stage{width:100%;grid-template-columns:min(36%,150px) 1fr;grid-template-rows:auto;text-align:left;gap:18px}
+ .flow{width:min(36%,150px);height:30px;margin:5px 0}.flow .down{display:block}.flow .across{display:none}
+ .under{grid-template-columns:1fr}#route{display:grid;grid-template-columns:1fr}#route li{display:block;padding:0}
+ #route li:not(:last-child):after{content:"↓";padding-left:14px}main{padding-top:20px}button{padding:5px 10px}
+}
+@media(pointer:coarse){nav button{min-height:44px}}
+@media print{nav{display:none}.figure{break-inside:avoid}.under{display:block}details{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header><div><p class="kicker">PICFLOW　/　SUBSCRIPTION ENGINE</p><h1>从一个网址，到真正的正文</h1></div>
+<p class="summary">网站直连手机。用户选择想看的区域，应用把经过的层级保存为读取路径。以后打开同一栏目时，按这条路径读取新内容。</p></header>
+<div class="old"><b>旧方案</b><span>网址和预装目录</span><span>按站点分流</span><span>详情页选择器</span><span>固定阅读流程</span></div>
+<div class="figure">
+<div class="intro"><h2>新方案 · 采集、选择与阅读分开</h2><p class="sub">切换场景，查看每一步由谁完成</p></div>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+<defs>
+<marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+<path d="M1 1L9 5L1 9" fill="none" stroke="var(--quiet)" stroke-width="1.5"/>
+</marker>
+<g id="connection"><line class="across" x1="1" y1="50%" x2="98%" y2="50%" marker-end="url(#tip)"/><line class="down" x1="50%" y1="1" x2="50%" y2="96%" marker-end="url(#tip)"/></g>
+</defs></svg>
+<div class="track">
+<figure class="stage">
+<svg class="plate" viewBox="0 0 184 126" aria-hidden="true">
+<g transform="matrix(1 .22 -.45 .8 56 5)">
+<rect width="112" height="106" x="3" y="4" rx="6" class="plane"/><rect width="112" height="106" rx="6" class="sheet"/>
+<path d="M0 20H112M15 84H96M15 93H70" class="lines"/>
+<circle cx="10" cy="10" r="2.5" fill="currentColor"/><circle cx="19" cy="10" r="2.5" fill="currentColor"/>
+<rect x="30" y="6" width="70" height="8" rx="4" class="plane"/>
+<rect x="13" y="30" width="40" height="43" rx="3" class="spot"/>
+<path d="M14 63L30 47L42 61L51 55M64 33H99M64 44H89M64 55H95M64 67H82" class="ink"/>
+</g></svg>
+<figcaption><b>获取页面</b><span>HTTPS 或主动打开网页</span><br><code>Arrival · PageBrowser</code></figcaption>
+</figure>
+<svg class="flow" aria-hidden="true"><use href="#connection"/></svg>
+<figure class="stage">
+<svg class="plate" viewBox="0 0 184 126" aria-hidden="true">
+<g transform="matrix(1 .22 -.45 .8 56 6)">
+<rect width="110" height="100" x="3" y="5" rx="5" class="plane"/>
+<rect width="110" height="100" rx="5" class="sheet"/>
+<path d="M12 22H96M12 44H96M12 66H96M12 88H96M36 12V88" class="lines"/>
+<rect x="8" y="26" width="94" height="36" rx="5" class="spot"/>
+<path d="M15 34L19 38L26 31M15 51L19 55L26 48M44 35H90M44 52H78" class="ink"/>
+<path d="M42 14H89M42 79H74" class="lines"/>
+</g></svg>
+<figcaption><b>识别与纠偏</b><span>比较候选，标记想看的内容</span><br><code>Induction · Teaching</code></figcaption>
+</figure>
+<svg class="flow" aria-hidden="true"><use href="#connection"/></svg>
+<figure class="stage">
+<svg class="plate" viewBox="0 0 184 126" aria-hidden="true">
+<g transform="matrix(1 .22 -.45 .8 56 6)">
+<rect width="110" height="100" x="3" y="5" rx="5" class="plane"/><rect width="110" height="100" rx="5" class="sheet"/>
+<path d="M29 49H49V21H77M49 49H77M49 49V78H77" class="ink"/>
+<rect x="12" y="38" width="22" height="22" rx="4" class="spot"/>
+<circle cx="83" cy="21" r="9" class="spot"/><circle cx="83" cy="49" r="9" class="spot"/><circle cx="83" cy="78" r="9" class="spot"/>
+</g></svg>
+<figcaption><b>保存读取路径</b><span>每一层独立记录如何翻页</span><br><code>Journey · ReadPlan</code></figcaption>
+</figure>
+<svg class="flow" aria-hidden="true"><use href="#connection"/></svg>
+<figure class="stage">
+<svg class="plate" viewBox="0 0 184 126" aria-hidden="true">
+<g transform="matrix(1 .22 -.45 .8 75 2)">
+<rect width="71" height="126" x="3" y="4" rx="11" class="plane"/><rect width="71" height="126" rx="11" class="sheet"/>
+<path d="M28 8H43M24 117H48" class="ink"/>
+<rect x="8" y="18" width="55" height="55" rx="4" class="spot"/>
+<path d="M9 60L26 40L39 52L47 45L62 61" class="ink"/>
+<rect x="8" y="80" width="25" height="24" rx="3" class="plane"/><rect x="38" y="80" width="25" height="24" rx="3" class="plane"/>
+<path d="M47 86L56 92L47 98Z" fill="currentColor"/>
+</g></svg>
+<figcaption><b>按路径阅读</b><span>作品可随机，正文按顺序</span><br><code>Interpreter · ReadSession</code></figcaption>
+</figure>
+</div>
+<nav aria-label="选择解析场景"><label for="scenario">场景</label><select id="scenario">
+<optgroup label="添加订阅">
+<option value="album">普通图集</option>
+<option value="arrival">入口判断</option>
+<option value="many">多个网站</option>
+<option value="vault">域名重建</option>
+<option value="parent">从作品找栏目</option>
+<option value="ranges">同页多分区</option>
+<option value="selection">用勾选举例</option>
+<option value="clarify">重复入口</option>
+<option value="course">跨页举例</option>
+<option value="batch">批量订阅</option>
+<option value="feed">订阅流</option>
+<option value="guide">原网页点选</option>
+</optgroup>
+<optgroup label="日常阅读">
+<option value="comic">多层漫画</option>
+<option value="role">链接的用途</option>
+<option value="direction">倒序章节</option>
+<option value="mixed">多种读法</option>
+<option value="both">同时保留图和视频</option>
+<option value="article">同页多篇图文</option>
+<option value="pages">卡在 20 项</option>
+<option value="fork">指定下一页</option>
+<option value="payload">不同格式的续页</option>
+<option value="cover">封面模糊</option>
+<option value="columns">陌生数据列</option>
+<option value="titles">标题筛选</option>
+<option value="scroll">边滑边读</option>
+<option value="resume">跨页续读</option>
+<option value="playback">打开视频</option>
+</optgroup>
+<optgroup label="处理异常">
+<option value="repair">改版与断网</option>
+<option value="reselect">只修一层</option>
+<option value="following">续页改版</option>
+<option value="counts">少图定位</option>
+<option value="lateral">返回同组作品</option>
+<option value="formats">部分失效</option>
+<option value="redirect">跨站跳转</option>
+<option value="request">请求等待</option>
+<option value="refresh">重复打开目录</option>
+<option value="revision">恢复上一份读法</option>
+<option value="gate">原站访问限制</option>
+</optgroup>
+</select><div class="quick">
+<button type="button" data-mode="album" aria-pressed="false">图集</button>
+<button type="button" data-mode="comic" aria-pressed="false">漫画</button>
+<button type="button" data-mode="both" aria-pressed="false">图与视频</button>
+<button type="button" data-mode="fork" aria-pressed="false">翻页</button>
+<button type="button" data-mode="gate" aria-pressed="false">打不开</button>
+</div></nav>
+<section class="live" aria-live="polite"><div class="live-head"><h3 id="case">图集容易把封面当成第一张正文</h3><span>示意流程 · 无实测数据</span></div>
+<ol id="route"></ol><p id="explain"></p><code id="components" aria-label="代码路径"></code></section>
+</div>
+<div class="under">
+<section><h2>出问题时，先判断是哪一步</h2>
+<dl><dt>列表只有一页</dt><dd>区分分页链接、动态加载与站点确实只有一页。没有连续链接时，查看原网页或手选后续页。不可见的后台接口仍可能无法跟进。</dd>
+<dt>封面太小</dt><dd>优先使用网页公布的候选尺寸。若详情明确指向同一幅图，可复用已加载的高清版本。不会猜测高清地址。</dd>
+<dt>进作品只看到一张图</dt><dd>检查是否选到了缩略图、章节封面或分页正文。返回作品层，从一个具体作品重新选取图片组。</dd>
+<dt>原网页可看，应用里没有视频</dt><dd>播放器需要可读取的媒体地址。嵌入式播放器、浏览器会话、临时地址与受保护的流都可能使应用无法直接播放。保留原网页入口。</dd>
+<dt>升级前的订阅</dt><dd>同签名升级时，首次启动尝试提取已订阅域名。旧库保留，默认订阅为空。选择域名后自行确认栏目，不执行旧规则。</dd></dl></section>
+<section><h2>可用性与耗时</h2>
+<details open><summary>为用户刚点的内容留位置</summary><p>网络队列最多同时处理 8 个任务，同一来源最多 4 个。可见封面与后台任务为打开作品及主动预览留一个位置。相同请求共享进行中的工作，最后一个使用者离开才取消。</p></details>
+<details><summary>区分访问上限和内容数量</summary><p>交互式自动寻找最多再读 9 份文档，默认用时预算 25 秒。可提前结束并查看已找到的结果。交互式寻找遇到慢样例时，可在原预算内再读同组的一件作品。每个入口最多保留 8 种读法，每条最多 14 层。这些限制控制的是寻找和存储成本，阅读时按站点给出的分页继续。</p></details>
+<details open><summary>预览和阅读共用结果</summary><p>预览确认后仅保留选中的条目与翻页信息。短时网络错误可以显示带提示的上次结果。页面改版不能靠旧缓存掩盖。</p></details>
+<details><summary>本机处理的范围</summary><p>不配置云端中转。原网页只在用户触发时读取页面结构，页面脚本和表单不进入读取方案。用户确认导出才会把明文域名写到指定位置。</p></details>
+<details><summary>哪些指标尚未知</summary><p>订阅成功率、首屏耗时、正文完整率和播放成功率均未实测。自动学习的范围需要用户结合预览判断是否符合意图。</p></details>
+</section>
+</div>
+<footer>图流 · 本地订阅架构　/　旧库仅用于提取域名。示意图不访问外部网站，也不包含私人订阅地址。</footer>
+</main>
+<script>
+const examples={
+ many:['一次粘贴几个网址，分别选栏目',[
+  ['勾选网址','合并重复入口','manual'],['只读所选站点','提取栏目链接'],['逐层选择','可保留不同站点','manual'],['批量预览','逐项决定是否保存','result']],
+  '选择器先展示入口。明确选中的栏目才会进入识别队列。站点之间不复用样例，用户可以暂停后台工作并手选某一项。'],
+ both:['看上了同一页里的图集和视频',[
+  ['分别找正文','对照海报与媒体'],['比较并选择','点一组并勾选另一组','manual'],['合并选择','相同规则只记一次'],['分开阅读','各自翻页和滚动','result']],
+  '在已找到的结果里勾选，最后确认才保存。如果视频只是一段预览，可以继续进入作品选择正片。'],
+ role:['每个链接里只有一张图，是作品还是漫画的一页？',[
+  ['检查目录','链接、编号、章节'],['观察正文','比较图片和后续页'],['调整上层用途','作品、章节或逐页','manual'],['保留下层','按新用途展示','result']],
+  '在正文预览顶部切换上层用途。连号只是线索。逐页模式把各链接里的图片依次展开，章节模式保留章节入口。'],
+ clarify:['想看的那一项在页面上出现了两次',[
+  ['按目标合并','保留每个位置'],['长按选位置','正文里的标题或图','manual'],['比较候选范围','找到能区分两组的例子'],['回答或跳过','查看当前匹配范围','manual']],
+  '排除一个目标时要考虑它在页面中的所有出现位置。跳过问题不修改标记。相同封面不会把不同作品合成一件。'],
+ article:['一个网页里连续发布了多篇图文',[
+  ['网页标注','文章和内容区域','site'],['关联篇名','排除署名区的干扰'],['保留原序','分篇组织图片'],['打开目录','按篇跳转','manual']],
+  '网页提供明确的正文边界时，可以按文章组织媒体。篇名只供本页导航。正文分界不清的页面仍需手选。'],
+ payload:['首页是网页，下一页返回了数据列表',[
+  ['实际下页链接','保留栏目范围','site'],['按响应分派','网页、片段或列表'],['匹配续页条件','只解释同层内容'],['没有匹配时','重选这一类续页','manual']],
+  '同一层可以按响应形式记住不同条件。遇到新格式时只在范围明确的目录中尝试延续。同种响应反复变化仍可能需要手选。'],
+ fork:['同一栏有两个可能的下一页',[
+  ['范围内的链接','排除已读目标'],['指定下一页','只尝试所选链接','manual'],['合并后计数','保留现有列表'],['记住方向','只保存可区分的特征','manual']],
+  '能读到新增项且方向可以明确识别时，才会出现可选的记忆操作。选择未产生新项时会暂停。失效、跳转或需要原站时不会偷偷尝试另一条路径。'],
+ refresh:['再次打开目录时，避免阅读位置突然变化',[
+  ['短时缓存','检查网站缓存要求'],['先显示目录','在允许的窗口内更新'],['返回结果','未改动或有新内容','site'],['已开始浏览','主动切换到新列表','manual']],
+  '仅适用于允许复用的单一作品列表。网站禁止缓存、要求重新确认或拒绝访问时不会继续用旧结果掩盖问题。'],
+ revision:['改错后怎样找回原来的读法？',[
+  ['同一入口','保存调整前的版本'],['查看差异','比较层级和范围','manual'],['选择上一份','先确认目标','manual'],['替换读法','保留最近一次调整','result']],
+  '只在新版订阅内保留上一份选择。旧应用的订阅只提取域名。已经收藏的独立作品可以单独修复。'],
+ gate:['网页能打开，应用仍然拿不到内容',[
+  ['请求公开页面','遵循站点限制'],['登录或验证','中止本次自动读取','site'],['原网页查看','由你决定是否继续','manual'],['有可读内容时','重新选择或保留入口','result']],
+  '网页会话与普通请求分开。不能从受保护的播放器取得可用地址时，原站入口也不能保证在应用内直接播放。'],
+
+ vault:['升级后自己选择要订阅的站点',[
+  ['旧文件','只读在用站点键'],['本地清单','仅保留不同域名'],['点选域名','确认入口与栏目','manual'],['建立新订阅','独立保存新读法','result']],
+  '提取失败时保留原文件。清单可单独导出。导入清单不会自动请求这些站点，点选并确认添加后再访问。'],
+ course:['在第二页选作品，从首页开始订阅',[
+  ['目录翻页','保留各页所属位置'],['勾选作品','跨页提供样例','manual'],['串起相邻页','匹配实际下一页链接'],['继续选正文','入口仍在首页','result']],
+  '首页与后续页分别选择，后续页可按文档类型记住排版。选中的作品必须能从首页沿真实链接找到。最多保留五页用作举例，阅读时可以继续翻页。'],
+ direction:['第 12 话之后，该往目录的哪个方向走？',[
+  ['目录保持原序','第 13、12、11 话'],['识别相邻编号','同一卷，编号连续'],['章尾点下一章','显示对应标题','manual'],['读第 13 话','沿原链接切换','result']],
+  '只选目录已有的相邻链接。遇到卷号变化、番外或跳号，可展开目录手选。反向显示章节也不会改变章节里的图片顺序。'],
+ columns:['数据字段改名后，仍能按列查看媒体候选',[
+  ['独立数据文档','已知格式未命中'],['观察重复结构','要求明确媒体地址'],['各列分别预览','手选正文列','manual'],['保存结构','后续只读选中列','result']],
+  '只处理直接提交的 JSON 响应及网页给出的后续文档。缩略图和大图可能分别在两列，需要确认。该结果不能自动加入批量订阅。'],
+ lateral:['作品页又出现了上层列表',[
+  ['打开作品','记住相邻作品链接'],['发现重复','对照上层作品和封面'],['跳过回环','保留可手选的范围'],['选择正文','也可返回换样例','manual']],
+  '即使每个链接的网址都不同，也可能只是在同一排作品之间往返。自动寻找时参考上层成员，手选仍然可用。'],
+ request:['网页很慢，时间花在了哪一步？',[
+  ['等待连接','同站排队'],['网站回应','连接和跳转'],['接收网页','显示已收到的字节'],['整理内容','结构化提取和分组','result']],
+  '页面和图片的并行请求可共享传输。最后一个读者离开后才取消。遇到网站限流，暂停该站的队列，等用户决定是否重试。'],
+ parent:['手上只有作品网址，想订阅整个栏目',[
+  ['选好正文','保留这件作品'],['订阅所在栏目','选择站内上级链接','manual'],['寻找作品','栏目须能回到这件作品'],['添加上层','保留原来的正文路径','result']],
+  '上级地址来自网页导航、面包屑或服务器声明。应用只打开你选择的栏目。如果没有找到返回作品的链接，可以保留当前作品，换另一个栏目再试。'],
+ ranges:['同一个地址里有几组独立内容',[
+  ['识别分区','网页标题或数据分组'],['勾选本页分区','分别预览范围','manual'],['记录选择','分区、区域和内容类型'],['独立阅读','每组保留自己的翻页位置','result']],
+  '栏目有独立地址时可以勾选。只有内嵌作品时，点本页分区预览。一个地址还能保存几种读法，若栏目改名需要重新选取。'],
+ titles:['目标作品和不想看的作品排版一样',[
+  ['识别列表','保留真实翻页地址'],['设置关键词','想看和排除','manual'],['按标题过滤','先排除，再匹配任一词'],['本页没命中','可以手动继续下一页','result']],
+  '筛选条件只用于作品列表。清空关键词可以恢复已加载但被隐藏的项。章节与图集里的图片仍使用原顺序。'],
+ scroll:['滚动时网页会移除刚看过的图片',[
+  ['原网页','开启随滚动读取','manual'],['手动滚动','停下后读取本段','manual'],['按重叠项合并','保留已经确定的次序'],['点完成','追加到当前列表','result']],
+  '只在当前可见网页开启，导航或退出前台会暂停。相邻两段完全没有共同项时，按收集顺序拼接，可能无法恢复页面原顺序。'],
+ counts:['网页里有很多图，应用只显示一张',[
+  ['全页元素','可能包含封面和广告'],['选区命中','只看已选范围'],['按角色过滤','排除预告或卡片图'],['汇总去重','看本页重复与跨页重复','result']],
+  '打开读取详情。网页本身只提供一张图时，继续找章节、逐页链接或动态内容。选区太小可以只重选当前层。数字只反映已读取的部分。'],
+ formats:['图集仍可读，另一种读法失效',[
+  ['同页不同读法','分别解释已保存范围'],['保留可读内容','标明缺失的分支'],['选择失效项','只修复这一组','manual'],['重新保存','保留其他分支','result']],
+  '如果原来默认的那一组没有匹配，应用会提示。可用的图片仍能浏览，其他视频不会因替代了默认结果就自动播放。'],
+ resume:['上次读到的章节排到了后面几页',[
+  ['打开原列表','按所选读法找记录'],['点击找回','顺着下一页查找','manual'],['比较项目','命中同一项才跳转'],['续读','章内按顺序展开','result']],
+  '阅读位置只保存摘要和序号提示。分页查找每轮最多读 8 页或 18 秒，可随时停止。逐页链接内部还可沿已知路径向后找 3 页。原站改了地址，应用可能找不到旧位置。'],
+ playback:['网页出现播放器，怎样决定能否直接播放？',[
+  ['识别角色','正片、预览或海报'],['读取声明','媒体文件或播放清单'],['选择清晰度','按设备能力解码'],['只有嵌入框','进入原网页','manual']],
+  '只使用网页公开声明的媒体源。同站播放页可以是下一层入口。仅有跨站嵌入框、浏览器会话或受保护的流时，原生播放可能不可用。'],
+ reselect:['页面仍能打开，旧的范围已无内容',[
+  ['保留出错层','短时可用的页面样本'],['重选这一层','预览候选范围','manual'],['确认写入','保留子层与翻页','manual'],['回到列表','执行更新后的路径','result']],
+  '仅在类型和上下层关系都允许时提供单层修复。样本已过期、原站禁止缓存，或需要改变阅读层级时，返回完整编辑器。没有同意保存前不会改动订阅。'],
+ redirect:['地址跳到了另一个站点',[
+  ['收到跳转','比较来源与目标','site'],['停止跟随','不直接访问新站'],['确认目标','仅在添加时询问','manual'],['重新识别','新站独立选取','result']],
+  '后台读取和已保存的订阅在跨站跳转处停止。页面明确列出的图片和视频可以来自不同的资源服务器。'],
+
+ album:['从作品封面找到正文',[
+  ['勾选栏目','只读已选入口','manual'],['找作品链接','保留清晰封面'],['进入作品','选正文图片组'],['依次阅读','同层翻页','result']],
+  '先选出现位置，再按目标地址去重。封面从网页声明的尺寸中挑选，正文优先取原图。当前页的作品数量与自动探索的页面预算分开。'],
+ arrival:['一份网页，两种打开方式',[
+  ['粘贴地址','读取网页结构'],['判断页面','菜单、卡片、正文'],['选择路径','勾选栏目或预览正文','manual'],['修改目标','可用时复用首份页面','result']],
+  '首页也可能就是作品页。先看实际文档，若不符合预期，返回输入框选择「只选栏目」或「直接找正文」。站点限制缓存时会重新读取。'],
+ selection:['同一组作品只需建立一条订阅',[
+  ['在同页勾选','选几项同类作品','manual'],['归纳共同条件','区域、排版、内容类型'],['查看整组','手选排除错误项','manual'],['选择正文','保存这一组的读法','result']],
+  '样例是用来说明想看哪一组的。以后出现符合条件的新作品，也会进入列表。若想把每个栏目单独保存，使用批量订阅。'],
+ batch:['给待处理的栏目一个手选示例',[
+  ['批量勾选','分别读取栏目'],['手选一个','指定想看的区域','manual'],['同站逐层匹配','遇到差异就停止'],['勾选结果','只保存确认的项','result']],
+  '同站按示例识别需要用户授权。返回同一目录增减选项时，保留相同地址的识别结果、手选读法和勾选状态。离开该目录后释放临时草稿。'],
+ following:['保留首页，在出错的续页重新选择',[
+  ['首页正常','保留已看到的内容'],['后续页失败','在当前层打开出错页'],['重选后续页','同一内容类型','manual'],['回到原位','合并新增项','result']],
+  '续页允许是不同排版，也可以是 JSON 里明确提供的 HTML 列表。短时样本可用时直接重选，并标记已在列表中的项。每页都不同的网站仍可能需要手选。'],
+ comic:['层级不固定，目录和翻页分开走',[
+  ['作品列表','选中一本漫画'],['卷或章节','保留原有顺序'],['章节内容','图组或逐页链接'],['下一页','停留在本章','result']],
+  '整本漫画在一个文档中时，可按原本的卷和章节定位。分章节时，按阅读顺序展开每个链接下的图片。选换章时给出相邻项的实际标题，保留倒序发布的目录顺序。阅读器可在横向翻页和纵向长卷之间切换。'],
+ mixed:['同一入口可以记住多种作品',[
+  ['同一栏目','共用作品列表'],['记住图集','先选一组原图'],['再教一种作品','选择视频样例','manual'],['打开新作品','按页面内容匹配','result']],
+  '同一地址可追加不同读法，分别命名和翻页。每个分支都要能在当前页提取内容。路径形状只参与排序，不能单凭网址决定使用哪一种读取方式。'],
+ pages:['网页每次给 20 项，怎么继续读？',[
+  ['第一页','保留页面顺序'],['寻找下页','辨认页码或游标'],['同层继续','合并新增条目'],['动态内容','手动追加可见段落','manual']],
+  '多套下一页同时出现时，优先选择包住所选内容的最小区域。两个方向难以区分时请手选。遇到循环停止，连续两页没有新条目时暂停自动加载。需要滚动加载时，用户可在原网页逐段收集同一页面的内容。'],
+ cover:['封面清晰度和正文张数分别处理',[
+  ['网页声明','封面与候选尺寸'],['计算显示宽度','考虑屏幕密度'],['选择清晰版本','按需升级封面'],['阅读正文','原图可单独重试','result']],
+  '分享海报可用作封面。原图加载失败时，若网站还提供另一种尺寸，阅读器会标为预览图。网站只提供小图时，无法恢复缺失的细节。'],
+ feed:['有公开订阅流时，复用同一个阅读器',[
+  ['网页入口','发现订阅链接'],['读取条目','RSS、Atom 或 JSON'],['选择目标','作品、图片或视频','manual'],['按路径打开','共用分页和阅读','result']],
+  '订阅文档与网页都转换为条目和链接。网页里缺少可用的作品目录时，用户可以选择站点明确公布的订阅地址。'],
+ guide:['自动选错时，给出正例与反例',[
+  ['原网页','等内容出现','site'],['记目录','沿作品链接进入','manual'],['标记正文','想要或排除','manual'],['确认保存','只存提取条件','result']],
+  '作品链接与图片分开标记。若两个元素共享全部可用特征，应用会说明无法可靠区分，用户可以改选外层结构。'],
+ repair:['区分网络问题和页面变化',[
+  ['读取失败','保留已有内容'],['短时断网','有缓存时可回看'],['结构变化','重选出错层','manual'],['继续阅读','保留上层路径','result']],
+  '网络失败可以重试。改版后在出错层重选，可以保留原读法并存，也可以替换当前分支。站点拒绝访问或要求登录时不会自动绕过。']
+};
+const components={
+ many:'SharedAddresses → MenuSurvey → DirectoryTrail → BatchPlanner',
+ both:'_Destinations → _RouteChoices → Lessons → ReadPlan.combine',
+ role:'SequenceEvidence → Journey.changeParent → Level.asDirectory → Reader',
+ clarify:'TargetIndex → ExampleRows → Lesson → Coach',
+ article:'ArticleScope → MediaSection → InlineContents → Reader',
+ payload:'indexDocument → PageForm → Interpreter.follow → ContinuationEditor',
+ fork:'_TurnTable → TurnOptions → FeedSequence.chooseNext → ReadPlan.rememberTurn',
+ refresh:'CacheHint → PageStore → _CatalogRefresh → ReadSession',
+ revision:'Feed.prior → Subscriptions → ReadPlan',
+ gate:'AccessPage → Evidence → PageBrowser',
+
+ vault:'DomainVault → DomainList → AddSource → Subscriptions',
+ course:'DirectoryTrail → _DirectoryCourse → StudyCursor → FollowingSample',
+ direction:'ChapterNumber → ChapterOrder → _ChapterHost → _ReaderFooter',
+ columns:'StructuredReader → _MediaColumns → ContentEvidence → RuleEditor',
+ lateral:'_PathMemory → _PathScope → _ReadingContext → _Frontier',
+ request:'TaskQueue → InFlight → ReadActivity → ReadMeter',
+ parent:'ParentLinks → ParentLookup → ParentMatch → Journey',
+ ranges:'SectionTitle → DirectoryRange → DirectoryBundle → ReadPlan',
+ titles:'TitleRule → Level → FeedSequence → Gallery',
+ scroll:'ScrollCapture → SegmentBuffer → ReadSession',
+ counts:'Inventory → Template.project → SelectionCounts → FeedSequence',
+ formats:'Interpreter.resolve → ReadSession.unavailable → RecoveryDraft',
+ resume:'ReadingJournal → ReadingPositions → FeedSequence → ReadingTrack',
+ playback:'PlayerHints → MovieSource → Playback → PlaybackActivity',
+ reselect:'PageMismatch → RecoveryDraft → ReadPlan.reselect → ReadSession',
+ redirect:'Gateway → SiteHandoff → Arrival → AddSource',
+
+ album:'DirectoryFrame → Induction → Interpreter → ReadSession',
+ arrival:'Arrival → DirectoryPage / StudyPage → SubscriptionFlow',
+ selection:'DirectoryTrail → DirectorySeed → Teaching → ReadPlan',
+ batch:'BatchDraft → BatchPlanner → GuidedPath → Recommendation → Subscriptions',
+ comic:'Journey → _ChapterHost → ReadingTrack → StripReader',
+ mixed:'WorkTopic → RouteBranch → Interpreter → ReadSession',
+ pages:'NavigationIndex → _TurnTable → FeedSequence / SegmentBuffer',
+ following:'PageMismatch → PageLesson → Level.forForm → Interpreter.follow',
+ cover:'Artwork / ImageRecord → WorkPresentation → Renditions → PhotoStore',
+ feed:'Syndication / StructuredReader → Source → Interpreter',
+ guide:'PageBrowser → WebWalk → Lesson → Teaching',
+ repair:'ReadReport → PageMismatch / PageStore → ReadPlan.splice'
+};
+const buttons=document.querySelectorAll('nav button');
+const scenario=document.getElementById('scenario');
+scenario.addEventListener('change',()=>{location.hash=scenario.value});
+function display(mode){
+ const [title,steps,description]=examples[mode];
+ document.getElementById('case').textContent=title;
+ const list=document.getElementById('route');
+ list.replaceChildren();
+ for(const [label,text,kind] of steps){
+   const li=document.createElement('li'), block=document.createElement('div'), small=document.createElement('small');
+   block.className=kind||'';block.textContent=label;small.textContent=text;
+   block.append(small);li.append(block);list.append(li);
+ }
+ document.getElementById('explain').textContent=description;
+ document.getElementById('components').textContent=components[mode];
+ for(const button of buttons)button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
+ scenario.value=mode;
+}
+for(const button of buttons)button.addEventListener('click',()=>{
+ const mode=button.dataset.mode;
+ display(mode);
+ if(location.hash!=='#'+mode) location.hash=mode;
+});
+function showLocation(){
+ const mode=location.hash.slice(1);
+ display(Object.prototype.hasOwnProperty.call(examples,mode)?mode:'album');
+}
+window.addEventListener('hashchange',showLocation);
+showLocation();
+</script>
+</body>
+</html>

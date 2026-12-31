@@ -1,0 +1,86 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader('UTF-8') { reader ->
+        localProperties.load(reader)
+    }
+}
+
+// Flutter writes the selected pubspec or --build-* versions to local.properties.
+def flutterVersionCode = localProperties.getProperty('flutter.versionCode', '1')
+def flutterVersionName = localProperties.getProperty('flutter.versionName', '0.0.0')
+
+def releaseKey = rootProject.file('key.properties')
+def signing = new Properties()
+if (releaseKey.isFile()) {
+    releaseKey.withInputStream { signing.load(it) }
+    ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].each { field ->
+        if (!signing.getProperty(field)?.trim()) {
+            throw new GradleException("Missing ${field} in android/key.properties")
+        }
+    }
+}
+
+android {
+    namespace "local.picflow"
+    compileSdkVersion 34
+    ndkVersion flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+
+    defaultConfig {
+        applicationId "local.picflow"
+        minSdkVersion 23
+        targetSdkVersion 33
+        versionCode flutterVersionCode.toInteger()
+        versionName flutterVersionName
+    }
+
+    signingConfigs {
+        if (releaseKey.isFile()) {
+            release {
+                storeFile rootProject.file(signing.getProperty('storeFile'))
+                storePassword signing.getProperty('storePassword')
+                keyAlias signing.getProperty('keyAlias')
+                keyPassword signing.getProperty('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // CI produces unsigned artifacts. Developers install the debug build.
+            if (releaseKey.isFile()) signingConfig signingConfigs.release
+        }
+    }
+}
+
+flutter {
+    source '../..'
+}
+
+dependencies {
+    // Share the decoder and HLS modules used by video_player_android 2.4.12.
+    def exoVersion = '2.18.7'
+    implementation "com.google.android.exoplayer:exoplayer-core:$exoVersion"
+    implementation "com.google.android.exoplayer:exoplayer-hls:$exoVersion"
+    implementation "com.google.android.exoplayer:exoplayer-dash:$exoVersion"
+    implementation "com.google.android.exoplayer:exoplayer-ui:$exoVersion"
+}
