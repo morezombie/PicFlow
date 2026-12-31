@@ -76,7 +76,7 @@
 
 ## 从源码运行
 
-目前以 Android 为主要开发平台。参考环境为 Flutter 3.16.0、Dart 3.2、JDK 17 和 Android SDK 34。其他平台保留 Flutter 工程，原生能力仍需适配。
+目前以 Android 为主要开发平台。参考环境为 Flutter 3.16.0、Dart 3.2、JDK 17 和 Android SDK 34。iOS 为开发预览版，已在 iPhone 13 模拟器上验证启动和重启。原网页点选、动态采集与系统分享仍需适配。详见[跨平台构建与发布](picflow/docs/distribution.md)。
 
 ```sh
 cd picflow
