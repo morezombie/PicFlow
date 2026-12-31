@@ -307,6 +307,7 @@ class _AddSourceState extends State<_AddSource>
       if (mounted && !signal.cancelled) {
         setState(() {
           _failed = true;
+          unawaited(Updates.report(Metric.parseError));
           _retry = action;
           _paused = e is SiteCooldown ? e : null;
           _last = null;

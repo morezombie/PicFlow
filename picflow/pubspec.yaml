@@ -1,7 +1,7 @@
 name: picflow
 description: A local-first reader for image collections, serial publications and web video.
 publish_to: none
-version: 0.12.6+40
+version: 0.13.0+41
 environment:
   sdk: '>=3.2.0 <4.0.0'
 dependencies:

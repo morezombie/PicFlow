@@ -61,3 +61,5 @@ dart tool/soak.dart 5
 2. 用 Python 3.9 或更高版本运行 `python3 tools/check_repository.py`。它检查已暂存的内容和忽略规则。仍需人工检查图片、日志、链接和二进制文件。
 3. 提交标题建议用简短的动词短语，如 `Preserve chapter order when loading more pages`。一个提交解决一个问题。
 4. 在拉取请求中说明改动和验证结果，关联已有问题，列出未跑的检查及原因。界面改动附脱敏的前后截图。请先阅读[协作规范](CODE_OF_CONDUCT.md)和[安全说明](SECURITY.md)。
+
+直装版构建可添加 `--dart-define=PICFLOW_SERVICE_URL=https://updates.example/picflow`，替换为自己的 HTTPS 地址，不要写入凭据。默认构建未启用此服务，也无需请求安装权限。商店版请省略此参数。正式包名为 `app.picflow.reader`，调试包另加 `.debug`。后续更新必须保留发布签名，并递增 pubspec.yaml 中的构建号。

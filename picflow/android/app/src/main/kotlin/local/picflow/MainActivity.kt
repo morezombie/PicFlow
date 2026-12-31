@@ -37,6 +37,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         receiveText(intent)
+        PackageUpdate(this).register(engine.dartExecutor.binaryMessenger)
         textDecoder = PageText(engine.dartExecutor.binaryMessenger)
         domains = DomainDocuments(this,engine.dartExecutor.binaryMessenger)
         share = MethodChannel(engine.dartExecutor.binaryMessenger, "local.picflow/share").also {

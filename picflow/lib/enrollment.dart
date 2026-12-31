@@ -337,6 +337,7 @@ extension _Enrollment on _HomeState {
             .showSnackBar(const SnackBar(content: Text('所选页面已在订阅中，原有设置已保留。')));
         return false;
       }
+      if (replacing == null) unawaited(Updates.report(Metric.subscribe));
       _published(items, replacing: replacing);
       _handoff.clear();
       if (preview != null &&

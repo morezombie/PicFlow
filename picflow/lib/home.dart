@@ -6,6 +6,7 @@ import 'package:flutter/services.dart'
     show Clipboard, MethodChannel, MissingPluginException, PlatformException;
 import 'subscriptions.dart';
 import 'brand.dart';
+import 'updates.dart';
 import 'catalog_index.dart';
 import 'batch_planner.dart';
 import 'engine/menu_survey.dart';
@@ -248,6 +249,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           if (call.method == 'ready') unawaited(_receiveShare());
         });
         unawaited(_receiveShare());
+        if (Updates.enabled) unawaited(Updates.start(context));
       }
     } catch (e) {
       error = '本地订阅读取失败，原文件已保留。';
@@ -495,13 +497,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                         tooltip: '域名备份与本地数据',
                         icon: const Icon(Icons.tune_rounded),
                         onSelected: (item) {
-                          if (item == 'domains') {
+                          if (item == 'updates') {
+                            showUpdateSettings(context);
+                          } else if (item == 'domains') {
                             _domains();
                           } else {
                             _localSettings(context, _releasePages);
                           }
                         },
                         itemBuilder: (_) => [
+                              if (Updates.enabled)
+                                const PopupMenuItem(
+                                    value: 'updates', child: Text('检查更新与隐私')),
                               const PopupMenuItem(
                                   value: 'domains', child: Text('域名备份')),
                               if (ready)

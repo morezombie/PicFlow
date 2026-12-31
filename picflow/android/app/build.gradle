@@ -42,11 +42,16 @@ android {
     }
 
     sourceSets {
+        // Only the independently distributed APK can request package installs.
+        def direct = (project.findProperty('dart-defines') ?: '').split(',').any {
+            new String(it.decodeBase64(), 'UTF-8').startsWith('PICFLOW_SERVICE_URL=https://')
+        }
+        if (direct) release.manifest.srcFile 'src/direct/AndroidManifest.xml'
         main.java.srcDirs += 'src/main/kotlin'
     }
 
     defaultConfig {
-        applicationId "local.picflow"
+        applicationId "app.picflow.reader"
         minSdkVersion 23
         targetSdkVersion 33
         versionCode flutterVersionCode.toInteger()
@@ -65,6 +70,7 @@ android {
     }
 
     buildTypes {
+        debug { applicationIdSuffix ".debug" }
         release {
             // CI produces unsigned artifacts. Developers install the debug build.
             if (releaseKey.isFile()) signingConfig signingConfigs.release

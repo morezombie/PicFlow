@@ -14,6 +14,12 @@
 
 [使用手册](picflow/README.md) · [架构说明](picflow/docs/architecture.md) · [离线交互图](picflow/docs/picflow-architecture.html) · [参与开发](CONTRIBUTING.md) · [安全与隐私](SECURITY.md)
 
+## 安装和更新
+
+[下载 Android 正式版 APK](https://github.com/morezombie/PicFlow/releases/latest)。首次安装请核对发布页的 SHA-256。旧测试版可并存，先在旧版导出域名清单，再在新版导入。清单不含规则、收藏或阅读进度。
+
+正式版启动时每天检查一次更新。点首页右上角设置 →「检查更新与隐私」可手动检查或关闭自动检查。有新版本时点「安装更新」。首次按系统提示授权，返回后再点一次，最后在系统安装器确认。下载失败可以重新检查。
+
 ## 第一次订阅
 
 打开应用，点「添加网站」，粘贴你有权访问的 HTTPS 栏目网址。**想追踪新作品，优先粘贴栏目页。只看一篇作品，可直接粘贴正文页。**
