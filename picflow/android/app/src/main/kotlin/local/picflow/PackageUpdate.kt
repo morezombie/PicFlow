@@ -47,12 +47,16 @@ class PackageUpdate(private val activity: Activity) {
     @Suppress("DEPRECATION")
     private fun matches(file: File, code: Int): Boolean {
         val pm = activity.packageManager
-        val modern = Build.VERSION.SDK_INT >= 28
-        val flags = if (modern) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        // Some Android releases only populate archive certificates when the
+        // legacy flag is also present. Compare the same nonempty signer set on both sides.
+        val flags = if (Build.VERSION.SDK_INT >= 28) {
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+        } else PackageManager.GET_SIGNATURES
         val candidate = pm.getPackageArchiveInfo(file.absolutePath, flags) ?: return false
         val installed = pm.getPackageInfo(activity.packageName, flags)
         fun PackageInfo.version() = if (Build.VERSION.SDK_INT >= 28) longVersionCode else versionCode.toLong()
-        fun PackageInfo.signers() = if (Build.VERSION.SDK_INT >= 28) {
+        val useCurrent = Build.VERSION.SDK_INT >= 28 && candidate.signingInfo != null
+        fun PackageInfo.signers() = if (Build.VERSION.SDK_INT >= 28 && useCurrent) {
             signingInfo?.apkContentsSigners?.toSet()
         } else signatures?.toSet()
         val trusted = installed.signers()

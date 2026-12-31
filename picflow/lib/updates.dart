@@ -207,13 +207,18 @@ class ApkDownload {
       }
       final sink = await part.open(mode: FileMode.write);
       var received = 0;
+      var percent = -1;
       try {
         await for (final chunk
             in response.timeout(const Duration(seconds: 25))) {
           received += chunk.length;
           if (received > release.size) throw const FormatException();
           await sink.writeFrom(chunk);
-          progress(received / release.size);
+          final next = received * 100 ~/ release.size;
+          if (next != percent) {
+            percent = next;
+            progress(received / release.size);
+          }
         }
       } finally {
         await sink.close();
@@ -261,8 +266,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     } on FormatException {
       message = '校验失败，已停止更新。请重新检查。';
       latest = null;
-    } on PlatformException {
-      message = '无法安装，请检查签名、安装权限和存储空间。';
+    } on PlatformException catch (error) {
+      message = error.code == 'invalid'
+          ? '安装包的应用标识、版本或签名不匹配，已停止更新。'
+          : '无法打开安装器，请检查系统安装权限。';
     } catch (_) {
       message = '操作未完成，请检查网络和可用空间后重试。';
     } finally {
